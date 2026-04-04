@@ -15,6 +15,8 @@ final class WebViewModel: ObservableObject {
     @Published var canGoForward = false
     @Published var isLoading = false
     @Published var hasError = false
+    @Published var pageTitle = ""
+    @Published var currentURLString = ""
 
     private let defaultURL = URL(string: "https://fedcar.com.tr")!
     private let lastURLKey = "lastVisitedURL"
@@ -24,6 +26,15 @@ final class WebViewModel: ObservableObject {
         self.webView = WKWebView(frame: .zero, configuration: configuration)
         self.webView.allowsBackForwardNavigationGestures = true
 
+        // KVO ile title, url, canGoBack/Forward, isLoading anlık takip edilir.
+        // delegate callback'lerinde title henüz set olmamış olabileceği için
+        // Combine publisher kullanmak çok daha güvenilir.
+        webView.publisher(for: \.title).map { $0 ?? "" }.assign(to: &$pageTitle)
+        webView.publisher(for: \.url).map { $0?.absoluteString ?? "" }.assign(to: &$currentURLString)
+        webView.publisher(for: \.canGoBack).assign(to: &$canGoBack)
+        webView.publisher(for: \.canGoForward).assign(to: &$canGoForward)
+        webView.publisher(for: \.isLoading).assign(to: &$isLoading)
+
         let startURL: URL
         if let saved = UserDefaults.standard.string(forKey: lastURLKey),
            let savedURL = URL(string: saved) {
@@ -32,13 +43,7 @@ final class WebViewModel: ObservableObject {
             startURL = defaultURL
         }
 
-        self.webView.load(URLRequest(url: startURL))
-    }
-
-    func refreshNavigationState() {
-        canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
-        isLoading = webView.isLoading
+        webView.load(URLRequest(url: startURL))
     }
 
     func reload() {
@@ -48,6 +53,15 @@ final class WebViewModel: ObservableObject {
         } else {
             webView.load(URLRequest(url: defaultURL))
         }
+    }
+
+    func navigate(to url: URL) {
+        hasError = false
+        webView.load(URLRequest(url: url))
+    }
+
+    func goHome() {
+        navigate(to: defaultURL)
     }
 
     func saveCurrentURL() {
@@ -93,26 +107,18 @@ extension WebView {
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             viewModel.hasError = false
-            viewModel.refreshNavigationState()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            viewModel.refreshNavigationState()
             viewModel.saveCurrentURL()
-        }
-
-        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            viewModel.refreshNavigationState()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             viewModel.hasError = true
-            viewModel.refreshNavigationState()
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             viewModel.hasError = true
-            viewModel.refreshNavigationState()
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {

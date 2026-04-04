@@ -29,7 +29,33 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             application.registerForRemoteNotifications()
         }
 
+        application.shortcutItems = [
+            UIApplicationShortcutItem(
+                type: "tr.fedcar.search",
+                localizedTitle: "Araç Ara",
+                localizedSubtitle: nil,
+                icon: UIApplicationShortcutIcon(systemImageName: "magnifyingglass")
+            ),
+            UIApplicationShortcutItem(
+                type: "tr.fedcar.favorites",
+                localizedTitle: "Favorilerim",
+                localizedSubtitle: nil,
+                icon: UIApplicationShortcutIcon(systemImageName: "heart.fill")
+            )
+        ]
+
         return true
+    }
+
+    func application(_ application: UIApplication,
+                     performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        if shortcutItem.type == "tr.fedcar.favorites" {
+            NotificationCenter.default.post(name: .openFavorites, object: nil)
+        } else if shortcutItem.type == "tr.fedcar.search" {
+            NotificationCenter.default.post(name: .openSearch, object: nil)
+        }
+        completionHandler(true)
     }
 
     func application(_ application: UIApplication,
@@ -58,13 +84,20 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     }
 }
 
+extension Notification.Name {
+    static let openFavorites = Notification.Name("openFavorites")
+    static let openSearch = Notification.Name("openSearch")
+}
+
 @main
 struct fedcarApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @StateObject private var favoritesStore = FavoritesStore()
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(favoritesStore)
         }
     }
 }
